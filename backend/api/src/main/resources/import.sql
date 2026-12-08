@@ -1,0 +1,1 @@
+-- Development seed data for Quarkus (optional, loaded only in dev/test when enabled)

@@ -1,0 +1,24 @@
+# Node / Frontend
+node_modules/
+dist/
+.vite/
+*.local
+
+# Java / Quarkus / Maven
+target/
+.mvn/wrapper/maven-wrapper.jar
+*.log
+
+# IDE
+.idea/
+*.iml
+.vscode/
+
+# Environment & Secrets
+.env
+.env.*
+!.env.example
+
+# OS
+.DS_Store
+Thumbs.db
