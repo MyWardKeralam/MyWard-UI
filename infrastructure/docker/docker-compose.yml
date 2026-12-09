@@ -1,0 +1,29 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: myward-postgres
+    environment:
+      POSTGRES_DB: myward
+      POSTGRES_USER: myward
+      POSTGRES_PASSWORD: myward
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+  backend:
+    build:
+      context: ../..
+      dockerfile: infrastructure/docker/Dockerfile.backend
+    container_name: myward-api
+    depends_on:
+      - postgres
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/myward
+      DB_USER: myward
+      DB_PASSWORD: myward
+    ports:
+      - "8080:8080"
+
+volumes:
+  pgdata:
