@@ -1,0 +1,41 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --ward-forest: #0E5631;
+    --ward-forest-deep: #093D22;
+    --ward-leaf: #16A34A;
+    --ward-leaf-dark: #15803D;
+    --ward-canvas: #F6F9F7;
+    --ward-outer: #E6F4EC;
+    --ward-mint: #E8F7EE;
+    --ward-mint-border: #BBF7D0;
+  }
+
+  body {
+    font-family: 'Plus Jakarta Sans', 'Noto Sans Malayalam', -apple-system, BlinkMacSystemFont, sans-serif;
+    background-color: #F6F9F7;
+    color: #0F172A;
+    margin: 0;
+  }
+}
+
+.ward-hero-gradient {
+  background: linear-gradient(135deg, #15803D 0%, #0E5631 55%, #093D22 100%);
+}
+
+.ward-header-gradient {
+  background: linear-gradient(180deg, #E2F3FB 0%, #EFF9F4 75%, #F6F9F7 100%);
+}
+
+/* Subtle custom scrollbar for the dashboard scroll area */
+.ward-scroll::-webkit-scrollbar {
+  width: 5px;
+}
+.ward-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.ward-scroll::-webkit-scrollbar-thumb {
+  background: #CBD5E1;
+  border-radius: 999px;
+}
