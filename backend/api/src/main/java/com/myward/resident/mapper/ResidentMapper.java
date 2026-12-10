@@ -18,8 +18,7 @@ public final class ResidentMapper {
                 record.wardName,
                 record.houseName,
                 record.gender,
-                record.age
-        );
+                record.age);
     }
 
     public static VerificationRequestDto toVerificationRequestDto(VerificationRequest entity) {
@@ -32,11 +31,8 @@ public final class ResidentMapper {
                 entity.wardNumber,
                 entity.photoAttached,
                 entity.photoUrl,
-                entity.neighbourContact,
-                entity.neighbourStatus.name(),
                 entity.authorityStatus.name(),
                 entity.rejectionReason,
-                entity.createdAt
-        );
+                entity.createdAt);
     }
 }

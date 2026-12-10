@@ -32,22 +32,19 @@ public class VerificationRequestService {
             throw new ApiException(
                     Response.Status.BAD_REQUEST,
                     "INVALID_AADHAAR",
-                    "Aadhaar number must be exactly 12 digits"
-            );
+                    "Aadhaar number must be exactly 12 digits");
         }
         if (!ValidationUtils.isValidPhoneNumber(request.phone())) {
             throw new ApiException(
                     Response.Status.BAD_REQUEST,
                     "INVALID_PHONE",
-                    "Phone number must be 10 digits"
-            );
+                    "Phone number must be 10 digits");
         }
         if (!request.photoAttached()) {
             throw new ApiException(
                     Response.Status.BAD_REQUEST,
                     "PHOTO_REQUIRED",
-                    "A photo proof must be attached"
-            );
+                    "A photo proof must be attached");
         }
 
         String digitsAadhaar = ValidationUtils.normalizeDigits(request.aadhaar());
@@ -77,8 +74,7 @@ public class VerificationRequestService {
                 .orElseThrow(() -> new ApiException(
                         Response.Status.NOT_FOUND,
                         "REQUEST_NOT_FOUND",
-                        "Verification request not found"
-                ));
+                        "Verification request not found"));
 
         entity.neighbourStatus = request.approved()
                 ? NeighbourStatus.APPROVED
@@ -95,8 +91,7 @@ public class VerificationRequestService {
                 throw new ApiException(
                         Response.Status.BAD_REQUEST,
                         "INVALID_STATUS",
-                        "Status must be PENDING, APPROVED, or REJECTED"
-                );
+                        "Status must be PENDING, APPROVED, or REJECTED");
             }
         }
         return verificationRequestRepository.findByWardAndStatus(wardNumber, parsedStatus)
@@ -111,8 +106,7 @@ public class VerificationRequestService {
                 .orElseThrow(() -> new ApiException(
                         Response.Status.NOT_FOUND,
                         "REQUEST_NOT_FOUND",
-                        "Verification request not found"
-                ));
+                        "Verification request not found"));
 
         AuthorityStatus decision;
         try {
@@ -121,24 +115,21 @@ public class VerificationRequestService {
             throw new ApiException(
                     Response.Status.BAD_REQUEST,
                     "INVALID_DECISION",
-                    "Decision must be APPROVED or REJECTED"
-            );
+                    "Decision must be APPROVED or REJECTED");
         }
 
         if (decision == AuthorityStatus.PENDING) {
             throw new ApiException(
                     Response.Status.BAD_REQUEST,
                     "INVALID_DECISION",
-                    "Decision must be APPROVED or REJECTED"
-            );
+                    "Decision must be APPROVED or REJECTED");
         }
 
         if (decision == AuthorityStatus.APPROVED && entity.neighbourStatus != NeighbourStatus.APPROVED) {
             throw new ApiException(
                     Response.Status.BAD_REQUEST,
                     "NEIGHBOUR_APPROVAL_REQUIRED",
-                    "Neighbour verification must be approved before authority approval"
-            );
+                    "Neighbour verification must be approved before authority approval");
         }
 
         entity.authorityStatus = decision;

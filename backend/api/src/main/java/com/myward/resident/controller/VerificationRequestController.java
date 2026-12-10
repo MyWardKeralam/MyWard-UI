@@ -1,11 +1,8 @@
 package com.myward.resident.controller;
 
-import com.myward.resident.dto.NeighbourConfirmRequest;
-import com.myward.resident.dto.NoVoterIdRegisterRequest;
 import com.myward.resident.dto.VerificationDecisionRequest;
 import com.myward.resident.dto.VerificationRequestDto;
 import com.myward.resident.service.VerificationRequestService;
-import jakarta.annotation.security.PermitAll;
 import jakarta.annotation.security.RolesAllowed;
 import jakarta.inject.Inject;
 import jakarta.validation.Valid;
@@ -27,24 +24,6 @@ public class VerificationRequestController {
 
     @Inject
     VerificationRequestService verificationRequestService;
-
-    @POST
-    @PermitAll
-    public Response submit(@Valid NoVoterIdRegisterRequest request) {
-        VerificationRequestDto created = verificationRequestService.submitNoVoterIdRequest(request);
-        return Response.status(Response.Status.CREATED).entity(created).build();
-    }
-
-    @POST
-    @Path("/{requestId}/neighbour-confirm")
-    @PermitAll
-    public Response confirmNeighbour(
-            @PathParam("requestId") String requestId,
-            NeighbourConfirmRequest request
-    ) {
-        VerificationRequestDto updated = verificationRequestService.confirmNeighbour(requestId, request);
-        return Response.ok(updated).build();
-    }
 
     @GET
     @RolesAllowed({"AUTHORITY", "ADMIN"})

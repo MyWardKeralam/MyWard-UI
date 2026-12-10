@@ -47,13 +47,6 @@ public class VerificationRequest extends PanacheEntityBase {
     @Column(name = "photo_url", columnDefinition = "TEXT")
     public String photoUrl;
 
-    @Column(name = "neighbour_contact", nullable = false, length = 120)
-    public String neighbourContact;
-
-    @Enumerated(EnumType.STRING)
-    @Column(name = "neighbour_status", nullable = false, length = 30)
-    public NeighbourStatus neighbourStatus = NeighbourStatus.PENDING;
-
     @Enumerated(EnumType.STRING)
     @Column(name = "authority_status", nullable = false, length = 30)
     public AuthorityStatus authorityStatus = AuthorityStatus.PENDING;
