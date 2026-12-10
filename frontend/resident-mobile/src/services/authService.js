@@ -245,3 +245,94 @@ export async function lookupAuthority({
   };
 }
 
+// In-memory registered authorities store (seeded with one demo authority for Login testing)
+const registeredAuthorities = [
+  {
+    ...MOCK_AUTHORITY_DB[1],
+    role: 'authority',
+    username: 'rajesh.k_w04',
+    password: 'Password@1',
+  },
+];
+
+/**
+ * Registers a new authority account after official record verification.
+ * Contract: POST /api/v1/auth/authority/register
+ *
+ * @param {object} payload
+ * @returns {Promise<{ ok: boolean, user?: object, token?: string, errorCode?: string }>}
+ */
+export async function registerAuthority(payload) {
+  await new Promise((resolve) => setTimeout(resolve, 300));
+
+  const username =
+    payload.username || generateUsername(payload.name, payload.wardNumber);
+
+  const duplicate = registeredAuthorities.find(
+    (u) => u.username.toLowerCase() === username.toLowerCase()
+  );
+
+  if (duplicate) {
+    return { ok: false, errorCode: 'USERNAME_EXISTS' };
+  }
+
+  const newAuthority = {
+    id: payload.id || `auth-${Date.now()}`,
+    role: 'authority',
+    name: payload.name,
+    phoneNumber: payload.phoneNumber,
+    wardReservation: payload.wardReservation,
+    wardCode: payload.wardCode,
+    wardReservationCode: payload.wardReservationCode,
+    panchayatName: payload.panchayatName,
+    wardNumber: payload.wardNumber,
+    wardName: payload.wardName,
+    wardNumberName: payload.wardNumberName,
+    district: payload.district,
+    officeAddress: payload.officeAddress,
+    age: payload.age,
+    username,
+    password: payload.password,
+  };
+
+  registeredAuthorities.push(newAuthority);
+
+  const { password: _omitted, ...safeUser } = newAuthority;
+  return {
+    ok: true,
+    user: safeUser,
+    token: `mock-authority-jwt-${newAuthority.id}`,
+  };
+}
+
+/**
+ * Authenticates an existing authority account.
+ * Contract: POST /api/v1/auth/authority/login
+ *
+ * @param {{ username: string, password: string }} credentials
+ * @returns {Promise<{ ok: boolean, user?: object, token?: string, errorCode?: string }>}
+ */
+export async function loginAuthority({ username, password }) {
+  await new Promise((resolve) => setTimeout(resolve, 250));
+
+  const cleanUsername = String(username || '').trim().toLowerCase();
+  const existing = registeredAuthorities.find(
+    (u) => u.username.toLowerCase() === cleanUsername
+  );
+
+  if (!existing) {
+    return { ok: false, errorCode: 'USER_NOT_FOUND' };
+  }
+
+  if (existing.password !== password) {
+    return { ok: false, errorCode: 'INVALID_CREDENTIALS' };
+  }
+
+  const { password: _omitted, ...safeUser } = existing;
+  return {
+    ok: true,
+    user: safeUser,
+    token: `mock-authority-jwt-${existing.id}`,
+  };
+}
+

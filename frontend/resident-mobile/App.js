@@ -4,6 +4,7 @@ import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { StatusBar } from 'expo-status-bar';
 import { AuthorityLoginPage } from './src/features/authentication/AuthorityLoginPage';
+import { AuthorityRegisterPage } from './src/features/authentication/AuthorityRegisterPage';
 import { DashboardPage } from './src/features/authentication/DashboardPage';
 import { HomePage } from './src/features/authentication/HomePage';
 import { LoginPage } from './src/features/authentication/LoginPage';
@@ -51,6 +52,7 @@ export default function App() {
             <Stack.Screen name="Home" component={HomePage} />
             <Stack.Screen name="Login" component={LoginPage} />
             <Stack.Screen name="AuthorityLogin" component={AuthorityLoginPage} />
+            <Stack.Screen name="AuthorityRegister" component={AuthorityRegisterPage} />
             <Stack.Screen name="Register" component={RegisterPage} />
             <Stack.Screen
               name="NoVoterIdRegister"

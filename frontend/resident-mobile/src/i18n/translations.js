@@ -15,6 +15,7 @@ export const TRANSLATIONS = {
     homeRoleAuthority: 'Authority',
     homeAuthorityBadge: 'Authority Portal',
     homeAuthorityLoginBtn: 'Authority Login',
+    homeAuthorityRegisterBtn: 'Authority Register',
     homeAuthorityDesc:
       'Elected ward members & local administration officials can verify and sign in using their official credentials.',
     homeFeature1Title: 'Verified Residents',
@@ -22,9 +23,11 @@ export const TRANSLATIONS = {
     homeFeature2Title: 'Bilingual Support',
     homeFeature2Desc: 'Seamless experience in both English and Malayalam.',
 
-    // Authority Login Page
+    // Authority Login & Registration Pages
     authorityLoginTitle: 'Authority Login',
-    authorityLoginSubtitle:
+    authorityLoginSubtitle: 'Sign in to your MyWard authority account',
+    authorityRegisterTitle: 'Authority Registration',
+    authorityRegisterSubtitle:
       'Enter your Name, Phone Number, and Ward Reservation / Code to verify from the official database',
     authorityPhoneLabel: 'Phone Number',
     authorityPhonePlaceholder: 'e.g. 9605800684',
@@ -168,6 +171,7 @@ export const TRANSLATIONS = {
     homeRoleAuthority: 'അധികാരി',
     homeAuthorityBadge: 'അധികാരി പോർട്ടൽ',
     homeAuthorityLoginBtn: 'അധികാരി ലോഗിൻ',
+    homeAuthorityRegisterBtn: 'അധികാരി രജിസ്റ്റർ',
     homeAuthorityDesc:
       'തിരഞ്ഞെടുക്കപ്പെട്ട വാർഡ് മെമ്പർമാർക്കും തദ്ദേശ സ്വയംഭരണ ഉദ്യോഗസ്ഥർക്കും ഔദ്യോഗിക വിവരങ്ങൾ വഴി ലോഗിൻ ചെയ്യാം.',
     homeFeature1Title: 'അംഗീകൃത താമസക്കാർ',
@@ -175,9 +179,11 @@ export const TRANSLATIONS = {
     homeFeature2Title: 'ദ്വിഭാഷാ സൗകര്യം',
     homeFeature2Desc: 'ഇംഗ്ലീഷിലും മലയാളത്തിലും എളുപ്പത്തിൽ ഉപയോഗിക്കാം.',
 
-    // Authority Login Page
+    // Authority Login & Registration Pages
     authorityLoginTitle: 'അധികാരി ലോഗിൻ',
-    authorityLoginSubtitle:
+    authorityLoginSubtitle: 'നിങ്ങളുടെ MyWard അധികാരി അക്കൗണ്ടിലേക്ക് ലോഗിൻ ചെയ്യുക',
+    authorityRegisterTitle: 'അധികാരി രജിസ്ട്രേഷൻ',
+    authorityRegisterSubtitle:
       'ഔദ്യോഗിക ഡാറ്റാബേസിൽ നിന്ന് സ്ഥിരീകരിക്കാൻ പേര്, ഫോൺ നമ്പർ, വാർഡ് റിസർവേഷൻ / കോഡ് നൽകുക',
     authorityPhoneLabel: 'ഫോൺ നമ്പർ (Phone Number)',
     authorityPhonePlaceholder: 'ഉദാ: 9605800684',

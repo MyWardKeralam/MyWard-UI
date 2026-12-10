@@ -164,6 +164,25 @@ export function HomePage({ navigation }) {
               <Ionicons name="log-in-outline" size={20} color={activeColors.white} />
               <Text style={styles.primaryBtnText}>{t.homeAuthorityLoginBtn}</Text>
             </Pressable>
+
+            <Pressable
+              onPress={() => navigation.navigate('AuthorityRegister')}
+              style={({ pressed }) => [
+                styles.secondaryBtn,
+                { borderColor: activeColors.primary },
+                pressed && { backgroundColor: activeColors.primaryTint },
+              ]}
+              accessibilityRole="button"
+            >
+              <Ionicons
+                name="person-add-outline"
+                size={20}
+                color={activeColors.primary}
+              />
+              <Text style={[styles.secondaryBtnText, { color: activeColors.primary }]}>
+                {t.homeAuthorityRegisterBtn}
+              </Text>
+            </Pressable>
           </View>
         ) : (
           <View style={styles.actionsContainer}>

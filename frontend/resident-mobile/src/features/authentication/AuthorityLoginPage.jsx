@@ -15,7 +15,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { LanguageToggle } from '../../components/common/LanguageToggle';
 import { MyWardLogo } from '../../components/common/MyWardLogo';
 import { TRANSLATIONS } from '../../i18n/translations';
-import { lookupAuthority } from '../../services/authService';
+import { loginAuthority } from '../../services/authService';
 import { useAuthStore } from '../../store/useAuthStore';
 import { useLanguageStore } from '../../store/useLanguageStore';
 import { AUTHORITY_COLORS as COLORS } from '../../theme/colors';
@@ -25,69 +25,39 @@ export function AuthorityLoginPage({ navigation }) {
   const t = TRANSLATIONS[language] || TRANSLATIONS.en;
   const setSession = useAuthStore((s) => s.setSession);
 
-  const [name, setName] = useState('');
-  const [phoneNumber, setPhoneNumber] = useState('');
-  const [wardReservationCode, setWardReservationCode] = useState('');
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
   const [staySignedIn, setStaySignedIn] = useState(false);
-
-  const [verifiedRecord, setVerifiedRecord] = useState(null);
-  const [verifying, setVerifying] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-
-  const clearVerifiedIfEdited = () => {
-    if (verifiedRecord) {
-      setVerifiedRecord(null);
-    }
-  };
-
-  const handleVerify = async () => {
-    setError('');
-    if (!name.trim() || !phoneNumber.trim() || !wardReservationCode.trim()) {
-      setVerifiedRecord(null);
-      setError(t.errAuthorityFieldsRequired);
-      return;
-    }
-
-    setVerifying(true);
-    try {
-      const res = await lookupAuthority({
-        name,
-        phoneNumber,
-        wardReservationCode,
-      });
-
-      if (!res.found || !res.record) {
-        setVerifiedRecord(null);
-        setError(t.errAuthorityNotFound);
-        return;
-      }
-
-      setVerifiedRecord(res.record);
-      setName(res.record.name);
-      setPhoneNumber(res.record.phoneNumber);
-      setWardReservationCode(res.record.wardReservationCode);
-    } finally {
-      setVerifying(false);
-    }
-  };
 
   const handleLogin = async () => {
     setError('');
-    if (!verifiedRecord) {
-      setError(t.errAuthorityVerifyFirst);
+    if (!username.trim() || !password) {
+      setError(t.loginErrorEmpty);
       return;
     }
 
-    setSubmitting(true);
+    setLoading(true);
     try {
+      const result = await loginAuthority({ username, password });
+      if (!result.ok) {
+        if (result.errorCode === 'USER_NOT_FOUND') {
+          navigation.navigate('AuthorityRegister');
+          return;
+        }
+        setError(t.loginErrorInvalid);
+        return;
+      }
+
       await setSession({
-        user: verifiedRecord,
-        token: `mock-authority-jwt-${verifiedRecord.id}`,
+        user: result.user,
+        token: result.token,
         staySignedIn,
       });
     } finally {
-      setSubmitting(false);
+      setLoading(false);
     }
   };
 
@@ -119,6 +89,7 @@ export function AuthorityLoginPage({ navigation }) {
             <MyWardLogo size="small" palette={COLORS} />
           </View>
 
+          {/* Form Card */}
           <View style={styles.card}>
             <Text style={styles.title}>{t.authorityLoginTitle}</Text>
             <Text style={styles.subtitle}>{t.authorityLoginSubtitle}</Text>
@@ -130,9 +101,9 @@ export function AuthorityLoginPage({ navigation }) {
               </View>
             ) : null}
 
-            {/* Name */}
+            {/* UserName */}
             <View style={styles.fieldGroup}>
-              <Text style={styles.label}>{t.nameLabel}</Text>
+              <Text style={styles.label}>{t.usernameLabel}</Text>
               <View style={styles.inputWrapper}>
                 <Ionicons
                   name="person-outline"
@@ -141,144 +112,47 @@ export function AuthorityLoginPage({ navigation }) {
                   style={styles.inputIcon}
                 />
                 <TextInput
-                  value={name}
-                  onChangeText={(val) => {
-                    setName(val);
-                    clearVerifiedIfEdited();
-                  }}
-                  placeholder={t.namePlaceholder}
+                  value={username}
+                  onChangeText={setUsername}
+                  placeholder={t.usernamePlaceholder}
                   placeholderTextColor={COLORS.textMuted}
-                  autoCapitalize="characters"
-                  style={styles.input}
-                />
-              </View>
-            </View>
-
-            {/* Phone Number */}
-            <View style={styles.fieldGroup}>
-              <Text style={styles.label}>{t.authorityPhoneLabel}</Text>
-              <View style={styles.inputWrapper}>
-                <Ionicons
-                  name="call-outline"
-                  size={18}
-                  color={COLORS.textMuted}
-                  style={styles.inputIcon}
-                />
-                <TextInput
-                  value={phoneNumber}
-                  onChangeText={(val) => {
-                    setPhoneNumber(val);
-                    clearVerifiedIfEdited();
-                  }}
-                  placeholder={t.authorityPhonePlaceholder}
-                  placeholderTextColor={COLORS.textMuted}
-                  keyboardType="phone-pad"
-                  style={styles.input}
-                />
-              </View>
-            </View>
-
-            {/* Ward Reservation / Code */}
-            <View style={styles.fieldGroup}>
-              <Text style={styles.label}>{t.authorityWardCodeLabel}</Text>
-              <View style={styles.inputWrapper}>
-                <Ionicons
-                  name="ribbon-outline"
-                  size={18}
-                  color={COLORS.textMuted}
-                  style={styles.inputIcon}
-                />
-                <TextInput
-                  value={wardReservationCode}
-                  onChangeText={(val) => {
-                    setWardReservationCode(val.toUpperCase());
-                    clearVerifiedIfEdited();
-                  }}
-                  placeholder={t.authorityWardCodePlaceholder}
-                  placeholderTextColor={COLORS.textMuted}
-                  autoCapitalize="characters"
+                  autoCapitalize="none"
                   autoCorrect={false}
                   style={styles.input}
                 />
               </View>
-
-              <Pressable
-                onPress={handleVerify}
-                disabled={verifying}
-                style={({ pressed }) => [
-                  styles.verifyBtn,
-                  pressed && styles.verifyBtnPressed,
-                ]}
-              >
-                {verifying ? (
-                  <ActivityIndicator size="small" color={COLORS.primary} />
-                ) : (
-                  <>
-                    <Ionicons
-                      name="shield-checkmark-outline"
-                      size={17}
-                      color={COLORS.primary}
-                    />
-                    <Text style={styles.verifyBtnText}>{t.authorityVerifyBtn}</Text>
-                  </>
-                )}
-              </Pressable>
-
-              {verifiedRecord ? (
-                <View style={styles.verifiedPill}>
-                  <Ionicons name="checkmark-circle" size={15} color={COLORS.primary} />
-                  <Text style={styles.verifiedPillText}>{t.authorityVerifiedBadge}</Text>
-                </View>
-              ) : (
-                <Text style={styles.hintText}>{t.authorityAutofillHint}</Text>
-              )}
             </View>
 
-            {/* Autofilled Official Details */}
-            <View style={styles.autofillSection}>
-              <View style={styles.fieldGroup}>
-                <Text style={styles.label}>{t.panchayatNameLabel}</Text>
-                <TextInput
-                  value={verifiedRecord?.panchayatName || ''}
-                  editable={false}
-                  placeholder="—"
-                  placeholderTextColor={COLORS.textMuted}
-                  style={styles.readonlyInput}
+            {/* Password */}
+            <View style={styles.fieldGroup}>
+              <Text style={styles.label}>{t.passwordLabel}</Text>
+              <View style={styles.inputWrapper}>
+                <Ionicons
+                  name="lock-closed-outline"
+                  size={18}
+                  color={COLORS.textMuted}
+                  style={styles.inputIcon}
                 />
-              </View>
-
-              <View style={styles.fieldGroup}>
-                <Text style={styles.label}>{t.wardNumberNameLabel}</Text>
                 <TextInput
-                  value={verifiedRecord?.wardNumberName || ''}
-                  editable={false}
-                  placeholder="—"
+                  value={password}
+                  onChangeText={setPassword}
+                  placeholder={t.passwordPlaceholder}
                   placeholderTextColor={COLORS.textMuted}
-                  style={styles.readonlyInput}
+                  secureTextEntry={!showPassword}
+                  autoCapitalize="none"
+                  style={styles.input}
                 />
-              </View>
-
-              <View style={styles.fieldGroup}>
-                <Text style={styles.label}>{t.districtLabel}</Text>
-                <TextInput
-                  value={verifiedRecord?.district || ''}
-                  editable={false}
-                  placeholder="—"
-                  placeholderTextColor={COLORS.textMuted}
-                  style={styles.readonlyInput}
-                />
-              </View>
-
-              <View style={styles.lastFieldGroup}>
-                <Text style={styles.label}>{t.officeAddressLabel}</Text>
-                <TextInput
-                  value={verifiedRecord?.officeAddress || ''}
-                  editable={false}
-                  multiline
-                  placeholder="—"
-                  placeholderTextColor={COLORS.textMuted}
-                  style={[styles.readonlyInput, styles.multilineReadonly]}
-                />
+                <Pressable
+                  onPress={() => setShowPassword((prev) => !prev)}
+                  style={styles.eyeBtn}
+                  accessibilityRole="button"
+                >
+                  <Ionicons
+                    name={showPassword ? 'eye-off-outline' : 'eye-outline'}
+                    size={20}
+                    color={COLORS.textSecondary}
+                  />
+                </Pressable>
               </View>
             </View>
 
@@ -305,20 +179,28 @@ export function AuthorityLoginPage({ navigation }) {
             {/* Login Button */}
             <Pressable
               onPress={handleLogin}
-              disabled={submitting}
+              disabled={loading}
               style={({ pressed }) => [
                 styles.submitBtn,
                 pressed && styles.submitBtnPressed,
-                submitting && styles.submitBtnDisabled,
+                loading && styles.submitBtnDisabled,
               ]}
               accessibilityRole="button"
             >
-              {submitting ? (
+              {loading ? (
                 <ActivityIndicator color={COLORS.white} />
               ) : (
                 <Text style={styles.submitBtnText}>{t.loginButton}</Text>
               )}
             </Pressable>
+
+            {/* Don't have account; Register Now */}
+            <View style={styles.footerRow}>
+              <Text style={styles.footerText}>{t.noAccountText} </Text>
+              <Pressable onPress={() => navigation.navigate('AuthorityRegister')}>
+                <Text style={styles.footerLink}>{t.registerNowLink}</Text>
+              </Pressable>
+            </View>
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
@@ -336,7 +218,7 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     paddingHorizontal: 20,
     paddingTop: 14,
-    paddingBottom: 36,
+    paddingBottom: 32,
     maxWidth: 480,
     width: '100%',
     alignSelf: 'center',
@@ -359,12 +241,12 @@ const styles = StyleSheet.create({
   },
   logoSection: {
     alignItems: 'center',
-    marginBottom: 16,
+    marginBottom: 18,
   },
   card: {
     backgroundColor: COLORS.white,
     borderRadius: 22,
-    padding: 20,
+    padding: 22,
     borderWidth: 1,
     borderColor: COLORS.border,
     shadowColor: COLORS.primaryDark,
@@ -383,7 +265,6 @@ const styles = StyleSheet.create({
     color: COLORS.textSecondary,
     marginTop: 4,
     marginBottom: 18,
-    lineHeight: 19,
   },
   errorBox: {
     flexDirection: 'row',
@@ -403,13 +284,10 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
   fieldGroup: {
-    marginBottom: 14,
-  },
-  lastFieldGroup: {
-    marginBottom: 0,
+    marginBottom: 16,
   },
   label: {
-    fontSize: 13,
+    fontSize: 13.5,
     fontWeight: '700',
     color: COLORS.textPrimary,
     marginBottom: 6,
@@ -428,80 +306,19 @@ const styles = StyleSheet.create({
   },
   input: {
     flex: 1,
-    paddingVertical: 12,
+    paddingVertical: 13,
     fontSize: 15,
     color: COLORS.textPrimary,
   },
-  verifyBtn: {
-    marginTop: 10,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    backgroundColor: COLORS.primarySoft,
-    borderWidth: 1,
-    borderColor: COLORS.borderStrong,
-    borderRadius: 12,
-    paddingVertical: 11,
-  },
-  verifyBtnPressed: {
-    backgroundColor: COLORS.primaryTint,
-  },
-  verifyBtnText: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: COLORS.primaryDark,
-  },
-  verifiedPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: COLORS.primarySoft,
-    alignSelf: 'flex-start',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 999,
-    marginTop: 10,
-  },
-  verifiedPillText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: COLORS.primaryDark,
-  },
-  hintText: {
-    fontSize: 11.5,
-    color: COLORS.textMuted,
-    marginTop: 6,
-    lineHeight: 16,
-  },
-  autofillSection: {
-    backgroundColor: COLORS.background,
-    borderRadius: 14,
-    padding: 12,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    marginBottom: 16,
-  },
-  readonlyInput: {
-    backgroundColor: COLORS.surfaceMuted,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    fontSize: 14,
-    color: COLORS.textPrimary,
-    fontWeight: '600',
-  },
-  multilineReadonly: {
-    minHeight: 62,
-    textAlignVertical: 'top',
+  eyeBtn: {
+    padding: 4,
   },
   checkboxRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    marginBottom: 18,
+    marginBottom: 20,
+    marginTop: 2,
   },
   checkboxBox: {
     width: 20,
@@ -538,5 +355,21 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '700',
     color: COLORS.white,
+  },
+  footerRow: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginTop: 18,
+    flexWrap: 'wrap',
+  },
+  footerText: {
+    fontSize: 13.5,
+    color: COLORS.textSecondary,
+  },
+  footerLink: {
+    fontSize: 13.5,
+    fontWeight: '700',
+    color: COLORS.primary,
   },
 });
