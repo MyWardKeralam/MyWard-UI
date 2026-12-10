@@ -3,6 +3,7 @@ package com.myward.auth.mapper;
 import com.myward.auth.dto.AuthorityRecordDto;
 import com.myward.auth.dto.UserDto;
 import com.myward.auth.entity.User;
+import com.myward.auth.entity.UserRole;
 import com.myward.auth.entity.WardMember;
 import java.util.Locale;
 
@@ -12,8 +13,9 @@ public final class AuthMapper {
     }
 
     public static UserDto toUserDto(User user) {
+        String idPrefix = user.role == UserRole.AUTHORITY ? "auth-" : "res-";
         return new UserDto(
-                user.id != null ? "res-" + user.id : null,
+                user.id != null ? idPrefix + user.id : null,
                 user.name,
                 user.voterId,
                 user.wardNumber,

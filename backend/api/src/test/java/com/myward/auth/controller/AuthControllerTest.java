@@ -175,4 +175,105 @@ class AuthControllerTest {
                 .statusCode(200)
                 .body("authorityStatus", equalTo("APPROVED"));
     }
+
+    @Test
+    void authorityRegisterLoginAndNotFoundFlow() {
+        // 1. Unregistered authority login returns 404 USER_NOT_FOUND
+        given()
+                .contentType(ContentType.JSON)
+                .body("""
+                        {
+                          "username": "sunitha.r_w01",
+                          "password": "Password@1"
+                        }
+                        """)
+                .when()
+                .post("/api/v1/auth/authority/login")
+                .then()
+                .statusCode(404)
+                .body("ok", equalTo(false))
+                .body("errorCode", equalTo("USER_NOT_FOUND"));
+
+        // 2. Register authority (Sunitha. R)
+        String token = given()
+                .contentType(ContentType.JSON)
+                .body("""
+                        {
+                          "name": "SUNITHA. R",
+                          "phoneNumber": "9605800684",
+                          "wardReservationCode": "G09076001",
+                          "username": "sunitha.r_w01",
+                          "password": "Password@1"
+                        }
+                        """)
+                .when()
+                .post("/api/v1/auth/authority/register")
+                .then()
+                .statusCode(201)
+                .body("ok", equalTo(true))
+                .body("user.username", equalTo("sunitha.r_w01"))
+                .body("user.role", equalTo("authority"))
+                .body("user.wardNumber", equalTo(1))
+                .body("token", notNullValue())
+                .extract()
+                .path("token");
+
+        // 3. Verify /me with authority JWT
+        given()
+                .header("Authorization", "Bearer " + token)
+                .when()
+                .get("/api/v1/auth/me")
+                .then()
+                .statusCode(200)
+                .body("username", equalTo("sunitha.r_w01"))
+                .body("role", equalTo("authority"));
+
+        // 4. Login with registered authority credentials
+        given()
+                .contentType(ContentType.JSON)
+                .body("""
+                        {
+                          "username": "sunitha.r_w01",
+                          "password": "Password@1"
+                        }
+                        """)
+                .when()
+                .post("/api/v1/auth/authority/login")
+                .then()
+                .statusCode(200)
+                .body("ok", equalTo(true))
+                .body("user.username", equalTo("sunitha.r_w01"))
+                .body("user.role", equalTo("authority"));
+
+        // 5. Seeded authority login & invalid password
+        given()
+                .contentType(ContentType.JSON)
+                .body("""
+                        {
+                          "username": "rajesh.k_w04",
+                          "password": "Password@1"
+                        }
+                        """)
+                .when()
+                .post("/api/v1/auth/authority/login")
+                .then()
+                .statusCode(200)
+                .body("ok", equalTo(true))
+                .body("user.username", equalTo("rajesh.k_w04"));
+
+        given()
+                .contentType(ContentType.JSON)
+                .body("""
+                        {
+                          "username": "rajesh.k_w04",
+                          "password": "WrongPassword@1"
+                        }
+                        """)
+                .when()
+                .post("/api/v1/auth/authority/login")
+                .then()
+                .statusCode(401)
+                .body("ok", equalTo(false))
+                .body("errorCode", equalTo("INVALID_CREDENTIALS"));
+    }
 }

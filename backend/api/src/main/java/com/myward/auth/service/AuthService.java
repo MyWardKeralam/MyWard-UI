@@ -1,6 +1,7 @@
 package com.myward.auth.service;
 
 import com.myward.auth.dto.AuthorityRecordDto;
+import com.myward.auth.dto.AuthorityRegisterRequest;
 import com.myward.auth.dto.AuthorityVerifyRequest;
 import com.myward.auth.dto.AuthorityVerifyResponse;
 import com.myward.auth.dto.AuthResponse;
@@ -29,175 +30,256 @@ import java.util.Locale;
 @ApplicationScoped
 public class AuthService {
 
-    @Inject
-    UserRepository userRepository;
+        @Inject
+        UserRepository userRepository;
 
-    @Inject
-    VoterRecordRepository voterRecordRepository;
+        @Inject
+        VoterRecordRepository voterRecordRepository;
 
-    @Inject
-    WardMemberRepository wardMemberRepository;
+        @Inject
+        WardMemberRepository wardMemberRepository;
 
-    @Inject
-    JwtService jwtService;
+        @Inject
+        JwtService jwtService;
 
-    @Transactional
-    public AuthResponse registerResident(RegisterRequest request) {
-        String normalizedVoterId = ValidationUtils.normalizeVoterId(request.voterId());
-        if (!ValidationUtils.isValidVoterIdFormat(normalizedVoterId)) {
-            throw new ApiException(
-                    Response.Status.BAD_REQUEST,
-                    "INVALID_VOTER_ID",
-                    "Voter ID format is invalid"
-            );
+        @Transactional
+        public AuthResponse registerResident(RegisterRequest request) {
+                String normalizedVoterId = ValidationUtils.normalizeVoterId(request.voterId());
+                if (!ValidationUtils.isValidVoterIdFormat(normalizedVoterId)) {
+                        throw new ApiException(
+                                        Response.Status.BAD_REQUEST,
+                                        "INVALID_VOTER_ID",
+                                        "Voter ID format is invalid");
+                }
+
+                if (!ValidationUtils.isValidPassword(request.password())) {
+                        throw new ApiException(
+                                        Response.Status.BAD_REQUEST,
+                                        "WEAK_PASSWORD",
+                                        "Password must be at least 8 characters with uppercase, lowercase, and special character");
+                }
+
+                VoterRecord voterRecord = voterRecordRepository.findByVoterId(normalizedVoterId)
+                                .orElseThrow(() -> new ApiException(
+                                                Response.Status.BAD_REQUEST,
+                                                "VOTER_NOT_FOUND",
+                                                "Voter ID not found in electoral roll"));
+
+                if (userRepository.findByVoterId(normalizedVoterId).isPresent()) {
+                        throw new ApiException(
+                                        Response.Status.CONFLICT,
+                                        "VOTER_ALREADY_REGISTERED",
+                                        "An account is already registered with this Voter ID");
+                }
+
+                String rawUsername = (request.username() != null && !request.username().isBlank())
+                                ? request.username().trim().toLowerCase(Locale.ROOT)
+                                : ValidationUtils.generateUsername(request.name(), voterRecord.wardNumber);
+
+                if (rawUsername.isBlank()) {
+                        throw new ApiException(
+                                        Response.Status.BAD_REQUEST,
+                                        "INVALID_USERNAME",
+                                        "Unable to derive a valid username");
+                }
+
+                if (userRepository.findByUsernameIgnoreCase(rawUsername).isPresent()) {
+                        throw new ApiException(
+                                        Response.Status.CONFLICT,
+                                        "USERNAME_EXISTS",
+                                        "Username already exists");
+                }
+
+                User user = new User();
+                user.name = request.name().trim();
+                user.voterId = normalizedVoterId;
+                user.wardNumber = voterRecord.wardNumber;
+                user.wardName = voterRecord.wardName;
+                user.houseName = voterRecord.houseName;
+                user.gender = voterRecord.gender;
+                user.age = voterRecord.age;
+                user.username = rawUsername;
+                user.passwordHash = BcryptUtil.bcryptHash(request.password());
+                user.role = UserRole.RESIDENT;
+                user.status = UserStatus.ACTIVE;
+
+                userRepository.persist(user);
+
+                return issueAuthResponse(user);
         }
 
-        if (!ValidationUtils.isValidPassword(request.password())) {
-            throw new ApiException(
-                    Response.Status.BAD_REQUEST,
-                    "WEAK_PASSWORD",
-                    "Password must be at least 8 characters with uppercase, lowercase, and special character"
-            );
+        public AuthResponse loginResident(LoginRequest request) {
+                User user = userRepository.findByUsernameIgnoreCase(request.username())
+                                .orElseThrow(() -> new ApiException(
+                                                Response.Status.UNAUTHORIZED,
+                                                "INVALID_CREDENTIALS",
+                                                "Invalid username or password"));
+
+                if (user.passwordHash == null || !BcryptUtil.matches(request.password(), user.passwordHash)) {
+                        throw new ApiException(
+                                        Response.Status.UNAUTHORIZED,
+                                        "INVALID_CREDENTIALS",
+                                        "Invalid username or password");
+                }
+
+                if (user.status != UserStatus.ACTIVE) {
+                        throw new ApiException(
+                                        Response.Status.FORBIDDEN,
+                                        "ACCOUNT_NOT_ACTIVE",
+                                        "Account is not active (status: " + user.status + ")");
+                }
+
+                return issueAuthResponse(user);
         }
 
-        VoterRecord voterRecord = voterRecordRepository.findByVoterId(normalizedVoterId)
-                .orElseThrow(() -> new ApiException(
-                        Response.Status.BAD_REQUEST,
-                        "VOTER_NOT_FOUND",
-                        "Voter ID not found in electoral roll"
-                ));
+        @Transactional
+        public AuthResponse registerAuthority(AuthorityRegisterRequest request) {
+                if (!ValidationUtils.isValidPassword(request.password())) {
+                        throw new ApiException(
+                                        Response.Status.BAD_REQUEST,
+                                        "WEAK_PASSWORD",
+                                        "Password must be at least 8 characters with uppercase, lowercase, and special character");
+                }
 
-        if (userRepository.findByVoterId(normalizedVoterId).isPresent()) {
-            throw new ApiException(
-                    Response.Status.CONFLICT,
-                    "VOTER_ALREADY_REGISTERED",
-                    "An account is already registered with this Voter ID"
-            );
+                WardMember matched = findMatchingWardMember(
+                                request.name(),
+                                request.phoneNumber(),
+                                request.wardReservationCode());
+                if (matched == null) {
+                        throw new ApiException(
+                                        Response.Status.BAD_REQUEST,
+                                        "AUTHORITY_NOT_FOUND",
+                                        "No matching authority record found in official database");
+                }
+
+                if (matched.userId != null) {
+                        throw new ApiException(
+                                        Response.Status.CONFLICT,
+                                        "AUTHORITY_ALREADY_REGISTERED",
+                                        "An account is already registered for this authority");
+                }
+
+                String rawUsername = (request.username() != null && !request.username().isBlank())
+                                ? request.username().trim().toLowerCase(Locale.ROOT)
+                                : ValidationUtils.generateUsername(matched.name, matched.wardNumber);
+
+                if (rawUsername.isBlank()) {
+                        throw new ApiException(
+                                        Response.Status.BAD_REQUEST,
+                                        "INVALID_USERNAME",
+                                        "Unable to derive a valid username");
+                }
+
+                if (userRepository.findByUsernameIgnoreCase(rawUsername).isPresent()) {
+                        throw new ApiException(
+                                        Response.Status.CONFLICT,
+                                        "USERNAME_EXISTS",
+                                        "Username already exists");
+                }
+
+                User user = new User();
+                user.name = matched.name;
+                user.phoneNumber = matched.phoneNumber;
+                user.wardNumber = matched.wardNumber;
+                user.wardName = matched.wardName;
+                user.age = matched.age;
+                user.username = rawUsername;
+                user.passwordHash = BcryptUtil.bcryptHash(request.password());
+                user.role = UserRole.AUTHORITY;
+                user.status = UserStatus.ACTIVE;
+
+                userRepository.persist(user);
+                matched.userId = user.id;
+
+                return issueAuthResponse(user);
         }
 
-        String rawUsername = (request.username() != null && !request.username().isBlank())
-                ? request.username().trim().toLowerCase(Locale.ROOT)
-                : ValidationUtils.generateUsername(request.name(), voterRecord.wardNumber);
+        public AuthResponse loginAuthority(LoginRequest request) {
+                User user = userRepository.findByUsernameIgnoreCase(request.username())
+                                .filter(found -> found.role == UserRole.AUTHORITY)
+                                .orElseThrow(() -> new ApiException(
+                                                Response.Status.NOT_FOUND,
+                                                "USER_NOT_FOUND",
+                                                "Authority account is not registered"));
 
-        if (rawUsername.isBlank()) {
-            throw new ApiException(
-                    Response.Status.BAD_REQUEST,
-                    "INVALID_USERNAME",
-                    "Unable to derive a valid username"
-            );
+                if (user.passwordHash == null || !BcryptUtil.matches(request.password(), user.passwordHash)) {
+                        throw new ApiException(
+                                        Response.Status.UNAUTHORIZED,
+                                        "INVALID_CREDENTIALS",
+                                        "Invalid username or password");
+                }
+
+                if (user.status != UserStatus.ACTIVE) {
+                        throw new ApiException(
+                                        Response.Status.FORBIDDEN,
+                                        "ACCOUNT_NOT_ACTIVE",
+                                        "Account is not active (status: " + user.status + ")");
+                }
+
+                return issueAuthResponse(user);
         }
 
-        if (userRepository.findByUsernameIgnoreCase(rawUsername).isPresent()) {
-            throw new ApiException(
-                    Response.Status.CONFLICT,
-                    "USERNAME_EXISTS",
-                    "Username already exists"
-            );
+        public AuthorityVerifyResponse verifyAuthority(AuthorityVerifyRequest request) {
+                WardMember matched = findMatchingWardMember(
+                                request.name(),
+                                request.phoneNumber(),
+                                request.wardReservationCode());
+
+                if (matched == null) {
+                        return AuthorityVerifyResponse.notFound();
+                }
+
+                AuthorityRecordDto dto = AuthMapper.toAuthorityRecordDto(matched);
+                String token = jwtService.generateToken(
+                                dto.id(),
+                                matched.wardCode,
+                                matched.name,
+                                UserRole.AUTHORITY.name(),
+                                matched.wardNumber);
+                return AuthorityVerifyResponse.matched(dto, token);
         }
 
-        User user = new User();
-        user.name = request.name().trim();
-        user.voterId = normalizedVoterId;
-        user.wardNumber = voterRecord.wardNumber;
-        user.wardName = voterRecord.wardName;
-        user.houseName = voterRecord.houseName;
-        user.gender = voterRecord.gender;
-        user.age = voterRecord.age;
-        user.username = rawUsername;
-        user.passwordHash = BcryptUtil.bcryptHash(request.password());
-        user.role = UserRole.RESIDENT;
-        user.status = UserStatus.ACTIVE;
+        private WardMember findMatchingWardMember(String name, String phoneNumber, String wardReservationCode) {
+                String targetName = ValidationUtils.normalizeNameForMatch(name);
+                String targetPhone = ValidationUtils.normalizePhone(phoneNumber);
+                String targetCode = wardReservationCode == null ? ""
+                                : wardReservationCode.trim().toUpperCase(Locale.ROOT);
 
-        userRepository.persist(user);
+                if (targetName.isEmpty() || targetPhone.isEmpty() || targetCode.isEmpty()) {
+                        return null;
+                }
 
-        UserDto userDto = AuthMapper.toUserDto(user);
-        String token = jwtService.generateToken(
-                String.valueOf(user.id),
-                user.username,
-                user.name,
-                user.role.name(),
-                user.wardNumber
-        );
-        return AuthResponse.success(userDto, token);
-    }
-
-    public AuthResponse loginResident(LoginRequest request) {
-        User user = userRepository.findByUsernameIgnoreCase(request.username())
-                .orElseThrow(() -> new ApiException(
-                        Response.Status.UNAUTHORIZED,
-                        "INVALID_CREDENTIALS",
-                        "Invalid username or password"
-                ));
-
-        if (user.passwordHash == null || !BcryptUtil.matches(request.password(), user.passwordHash)) {
-            throw new ApiException(
-                    Response.Status.UNAUTHORIZED,
-                    "INVALID_CREDENTIALS",
-                    "Invalid username or password"
-            );
+                return wardMemberRepository.findAllMembers().stream()
+                                .filter(member -> {
+                                        boolean nameMatches = ValidationUtils.normalizeNameForMatch(member.name)
+                                                        .equals(targetName);
+                                        boolean phoneMatches = ValidationUtils.normalizePhone(member.phoneNumber)
+                                                        .equals(targetPhone);
+                                        boolean codeMatches = member.wardCode.equalsIgnoreCase(targetCode)
+                                                        || member.getWardReservationCode().equalsIgnoreCase(targetCode);
+                                        return nameMatches && phoneMatches && codeMatches;
+                                })
+                                .findFirst()
+                                .orElse(null);
         }
 
-        if (user.status != UserStatus.ACTIVE) {
-            throw new ApiException(
-                    Response.Status.FORBIDDEN,
-                    "ACCOUNT_NOT_ACTIVE",
-                    "Account is not active (status: " + user.status + ")"
-            );
+        private AuthResponse issueAuthResponse(User user) {
+                UserDto userDto = AuthMapper.toUserDto(user);
+                String token = jwtService.generateToken(
+                                String.valueOf(user.id),
+                                user.username,
+                                user.name,
+                                user.role.name(),
+                                user.wardNumber);
+                return AuthResponse.success(userDto, token);
         }
 
-        UserDto userDto = AuthMapper.toUserDto(user);
-        String token = jwtService.generateToken(
-                String.valueOf(user.id),
-                user.username,
-                user.name,
-                user.role.name(),
-                user.wardNumber
-        );
-        return AuthResponse.success(userDto, token);
-    }
-
-    public AuthorityVerifyResponse verifyAuthority(AuthorityVerifyRequest request) {
-        String targetName = ValidationUtils.normalizeNameForMatch(request.name());
-        String targetPhone = ValidationUtils.normalizePhone(request.phoneNumber());
-        String targetCode = request.wardReservationCode().trim().toUpperCase(Locale.ROOT);
-
-        if (targetName.isEmpty() || targetPhone.isEmpty() || targetCode.isEmpty()) {
-            return AuthorityVerifyResponse.notFound();
+        public UserDto getUserByUsername(String username) {
+                User user = userRepository.findByUsernameIgnoreCase(username)
+                                .orElseThrow(() -> new ApiException(
+                                                Response.Status.NOT_FOUND,
+                                                "USER_NOT_FOUND",
+                                                "User not found"));
+                return AuthMapper.toUserDto(user);
         }
-
-        WardMember matched = wardMemberRepository.findAllMembers().stream()
-                .filter(member -> {
-                    boolean nameMatches = ValidationUtils.normalizeNameForMatch(member.name).equals(targetName);
-                    boolean phoneMatches = ValidationUtils.normalizePhone(member.phoneNumber).equals(targetPhone);
-                    boolean codeMatches = member.wardCode.equalsIgnoreCase(targetCode)
-                            || member.getWardReservationCode().equalsIgnoreCase(targetCode);
-                    return nameMatches && phoneMatches && codeMatches;
-                })
-                .findFirst()
-                .orElse(null);
-
-        if (matched == null) {
-            return AuthorityVerifyResponse.notFound();
-        }
-
-        AuthorityRecordDto dto = AuthMapper.toAuthorityRecordDto(matched);
-        String token = jwtService.generateToken(
-                dto.id(),
-                matched.wardCode,
-                matched.name,
-                UserRole.AUTHORITY.name(),
-                matched.wardNumber
-        );
-        return AuthorityVerifyResponse.matched(dto, token);
-    }
-
-    public UserDto getUserByUsername(String username) {
-        User user = userRepository.findByUsernameIgnoreCase(username)
-                .orElseThrow(() -> new ApiException(
-                        Response.Status.NOT_FOUND,
-                        "USER_NOT_FOUND",
-                        "User not found"
-                ));
-        return AuthMapper.toUserDto(user);
-    }
 }

@@ -1,5 +1,6 @@
 package com.myward.auth.controller;
 
+import com.myward.auth.dto.AuthorityRegisterRequest;
 import com.myward.auth.dto.AuthorityVerifyRequest;
 import com.myward.auth.dto.AuthorityVerifyResponse;
 import com.myward.auth.dto.AuthResponse;
@@ -58,6 +59,22 @@ public class AuthController {
     @PermitAll
     public Response verifyAuthority(@Valid AuthorityVerifyRequest request) {
         AuthorityVerifyResponse response = authService.verifyAuthority(request);
+        return Response.ok(response).build();
+    }
+
+    @POST
+    @Path("/authority/register")
+    @PermitAll
+    public Response registerAuthority(@Valid AuthorityRegisterRequest request) {
+        AuthResponse response = authService.registerAuthority(request);
+        return Response.status(Response.Status.CREATED).entity(response).build();
+    }
+
+    @POST
+    @Path("/authority/login")
+    @PermitAll
+    public Response loginAuthority(@Valid LoginRequest request) {
+        AuthResponse response = authService.loginAuthority(request);
         return Response.ok(response).build();
     }
 

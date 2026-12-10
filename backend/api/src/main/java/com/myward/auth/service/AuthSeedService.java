@@ -44,6 +44,7 @@ public class AuthSeedService {
         seedVoterRecords();
         seedWardMembers();
         seedDemoResident();
+        seedDemoAuthority();
     }
 
     private void seedVoterRecords() {
@@ -153,5 +154,32 @@ public class AuthSeedService {
         demo.age = 34;
 
         userRepository.persist(demo);
+    }
+
+    private void seedDemoAuthority() {
+        if (userRepository.findByUsernameIgnoreCase("rajesh.k_w04").isPresent()) {
+            return;
+        }
+
+        WardMember rajesh = wardMemberRepository.findAllMembers().stream()
+                .filter(member -> "G09076004".equalsIgnoreCase(member.wardCode))
+                .findFirst()
+                .orElse(null);
+
+        User demo = new User();
+        demo.username = "rajesh.k_w04";
+        demo.passwordHash = BcryptUtil.bcryptHash("Password@1");
+        demo.role = UserRole.AUTHORITY;
+        demo.status = UserStatus.ACTIVE;
+        demo.name = rajesh != null ? rajesh.name : "RAJESH. K";
+        demo.phoneNumber = rajesh != null ? rajesh.phoneNumber : "9847012345";
+        demo.wardNumber = rajesh != null ? rajesh.wardNumber : 4;
+        demo.wardName = rajesh != null ? rajesh.wardName : "VALLANGI";
+        demo.age = rajesh != null ? rajesh.age : 47;
+
+        userRepository.persist(demo);
+        if (rajesh != null) {
+            rajesh.userId = demo.id;
+        }
     }
 }
